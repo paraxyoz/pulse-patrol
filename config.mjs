@@ -7,6 +7,7 @@ export const DEFAULTS = Object.freeze({
   interval: 30,
   volume: 75,
   tone: 'pulse',
+  outputDeviceId: '',
 });
 
 export const TONES = Object.freeze({
@@ -26,6 +27,7 @@ export function normalizeSettings(settings = {}) {
   if (Number.isFinite(settings.volume)) result.volume = Math.min(100, Math.max(0, Math.round(settings.volume)));
   if (Number.isFinite(settings.interval)) result.interval = Math.min(3600, Math.max(30, Math.round(settings.interval)));
   if (settings.tone === 'custom' || Object.hasOwn(TONES, settings.tone)) result.tone = settings.tone;
+  if (typeof settings.outputDeviceId === 'string') result.outputDeviceId = settings.outputDeviceId;
   return result;
 }
 

@@ -2,6 +2,10 @@ import { DEFAULTS, getSettings, normalizeSettings, TONES } from './config.mjs';
 import { deleteCustomSound, getCustomSound, playSound, saveCustomSound } from './audio.mjs';
 
 const byId = id => document.getElementById(id);
+const media = navigator.mediaDevices;
+const supportsOutput = typeof HTMLMediaElement.prototype.setSinkId === 'function' && Boolean(media?.enumerateDevices);
+const systemOutput = 'По умолчанию в системе';
+const fallbackMessage = 'Устройство недоступно. Звук воспроизводится через системный выход.';
 const switches = ['enabled', 'sound', 'desktop', 'repeat'];
 const statuses = {
   live: ['На связи', 'Учитываются загруженные в SendPulse диалоги.'],
@@ -17,6 +21,7 @@ const statuses = {
 let settings = { ...DEFAULTS };
 let dashboard = { status: 'outside', count: null };
 let custom;
+let outputs = [];
 let writes = Promise.resolve();
 
 function feedback(message, error = false) {
@@ -55,11 +60,49 @@ function renderTones() {
   byId('remove').hidden = !custom;
 }
 
+function renderOutputs() {
+  const select = byId('output-device');
+  const selected = settings.outputDeviceId;
+  const missing = selected && !outputs.some(device => device.deviceId === selected);
+  const needsAccess = supportsOutput && !outputs.length && !media.selectAudioOutput;
+  const options = [new Option(systemOutput, '')];
+  for (const [index, device] of outputs.entries()) {
+    options.push(new Option(device.label || 'Устройство ' + (index + 1), device.deviceId));
+  }
+  if (missing) options.push(new Option('Выбранное устройство недоступно', selected));
+  select.replaceChildren(...options);
+  select.value = selected;
+  select.disabled = !supportsOutput;
+  byId('show-outputs').hidden = !supportsOutput || (outputs.length > 0 && !media.selectAudioOutput);
+  let help = 'Используется для сигналов и прослушивания.';
+  if (!supportsOutput) help = 'Эта версия Chrome использует системный выход.';
+  if (missing) help = 'До подключения выбранного устройства используется системный выход.';
+  if (needsAccess) {
+    const prompt = 'Для показа списка Chrome может запросить доступ к микрофону. Pulse Patrol сразу остановит микрофон.';
+    help = missing ? help + ' ' + prompt : prompt;
+  }
+  byId('output-help').textContent = help;
+}
+
+async function refreshOutputs() {
+  if (supportsOutput) {
+    try {
+      outputs = (await media.enumerateDevices()).filter(device => device.kind === 'audiooutput' &&
+        device.deviceId && device.deviceId !== 'default' && device.deviceId !== 'communications');
+    } catch {
+      outputs = [];
+    }
+  }
+  renderOutputs();
+}
+
 function persist(patch) {
   settings = normalizeSettings({ ...settings, ...patch });
   render();
-  const value = settings;
-  const result = writes.then(() => chrome.storage.local.set({ settings: value }));
+  const result = writes.then(async () => {
+    const saved = await getSettings();
+    await chrome.storage.local.set({ settings: normalizeSettings({ ...saved, ...patch }) });
+  });
   writes = result.catch(() => feedback('Не удалось сохранить настройки.', true));
   return result;
 }
@@ -92,6 +135,10 @@ byId('volume').addEventListener('input', () => {
 });
 
 byId('tone').addEventListener('change', event => { persist({ tone: event.target.value }).catch(() => {}); });
+byId('output-device').addEventListener('change', event => {
+  persist({ outputDeviceId: event.target.value }).then(() => feedback('Устройство вывода сохранено.'), () => {});
+  renderOutputs();
+});
 
 byId('file').addEventListener('change', async event => {
   const file = event.target.files[0];
@@ -115,10 +162,33 @@ byId('file').addEventListener('change', async event => {
 whenClicked('choose', () => byId('file').click());
 whenClicked('expand', () => chrome.runtime.openOptionsPage());
 whenClicked('all-settings', () => chrome.runtime.openOptionsPage());
+whenClicked('show-outputs', async () => {
+  const button = byId('show-outputs');
+  button.disabled = true;
+  try {
+    if (media.selectAudioOutput) {
+      const device = await media.selectAudioOutput();
+      await persist({ outputDeviceId: device.deviceId === 'default' ? '' : device.deviceId });
+    } else {
+      const permission = await navigator.permissions.query({ name: 'microphone' });
+      if (permission.state !== 'granted') {
+        const stream = await media.getUserMedia({ audio: true });
+        for (const track of stream.getTracks()) track.stop();
+      }
+    }
+    await refreshOutputs();
+    if (outputs.length) feedback('Выберите выход и проверьте оповещение.');
+    else feedback('Chrome не предоставил дополнительные устройства вывода.', true);
+  } catch {
+    feedback('Chrome не предоставил доступ к списку. Можно использовать системный выход.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
 whenClicked('preview', async () => {
   if (!settings.volume) return feedback('Увеличьте громкость для прослушивания.', true);
-  await playSound(settings.tone, settings.volume);
-  feedback('Воспроизводится выбранный звук.');
+  const result = await playSound(settings.tone, settings.volume, settings.outputDeviceId);
+  feedback(result.outputFallback ? fallbackMessage : 'Воспроизводится выбранный звук.', result.outputFallback);
 });
 whenClicked('remove', async () => {
   await deleteCustomSound();
@@ -132,9 +202,10 @@ whenClicked('test', async () => {
   const result = await chrome.runtime.sendMessage({ target: 'worker', type: 'test' });
   const messages = [];
   if (settings.sound) messages.push(!settings.volume ? 'Громкость 0%.' :
-    result?.audio ? 'Звук запущен.' : 'Звук не воспроизвёлся.');
+    result?.audio ? (result.outputFallback ? fallbackMessage : 'Звук запущен.') : 'Звук не воспроизвёлся.');
   if (settings.desktop) messages.push(result?.desktop ? 'Уведомление передано Chrome.' : 'Chrome отклонил уведомление.');
-  feedback(messages.join(' ') || 'Включите звук или системные уведомления.', !(result?.audio || result?.desktop));
+  feedback(messages.join(' ') || 'Включите звук или системные уведомления.',
+    result?.outputFallback || !(result?.audio || result?.desktop));
 });
 whenClicked('reset', () => {
   const dialog = byId('reset-dialog');
@@ -148,6 +219,7 @@ byId('reset-dialog').addEventListener('close', async event => {
     custom = null;
     renderTones();
     await persist(DEFAULTS);
+    renderOutputs();
     feedback('Стандартные настройки восстановлены.');
   } catch (error) {
     feedback(error.message, true);
@@ -158,6 +230,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes.dashboard) {
     dashboard = changes.dashboard.newValue ?? dashboard;
     renderStatus();
+  }
+  if (area === 'local' && changes.settings) {
+    const oldOutput = changes.settings.oldValue?.outputDeviceId ?? '';
+    const newOutput = changes.settings.newValue?.outputDeviceId ?? '';
+    if (oldOutput !== newOutput && settings.outputDeviceId !== newOutput) {
+      settings.outputDeviceId = newOutput;
+      renderOutputs();
+    }
   }
 });
 
@@ -174,3 +254,7 @@ try {
 }
 renderTones();
 render();
+if (!document.body.classList.contains('popup')) {
+  media?.addEventListener('devicechange', refreshOutputs);
+  await refreshOutputs();
+}

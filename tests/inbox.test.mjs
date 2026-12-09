@@ -31,6 +31,7 @@ pruneInbox(state, now + 151000);
 assert.equal(state.pending.hidden, undefined);
 assert.equal(state.pending.new.confirmed, true);
 assert.deepEqual(normalizeSettings({ volume: 115, tone: 'invalid', interval: 5, repeat: true }), {
-  enabled: true, sound: true, desktop: true, repeat: true, interval: 30, volume: 100, tone: 'pulse',
+  enabled: true, sound: true, desktop: true, repeat: true, interval: 30, volume: 100, tone: 'pulse', outputDeviceId: '',
 });
+assert.equal(normalizeSettings({ outputDeviceId: 'test-speaker' }).outputDeviceId, 'test-speaker');
 console.log('Pulse Patrol: inbox and settings checks passed.');

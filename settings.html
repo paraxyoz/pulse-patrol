@@ -74,6 +74,14 @@
           <button type="button" id="choose" class="text-button">Загрузить свой звук</button>
           <button type="button" id="remove" class="text-button" hidden>Удалить файл</button>
         </div>
+        <div class="output-settings">
+          <label class="tone-label" for="output-device">Устройство вывода</label>
+          <select id="output-device" aria-describedby="output-help">
+            <option value="">По умолчанию в системе</option>
+          </select>
+          <p id="output-help" role="status"></p>
+          <button type="button" id="show-outputs" class="text-button" hidden>Показать устройства</button>
+        </div>
       </section>
     </div>
 

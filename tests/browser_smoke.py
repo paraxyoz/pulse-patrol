@@ -2,6 +2,7 @@
 import json
 import hashlib
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -50,7 +51,12 @@ def launch(playwright, profile):
         profile,
         channel="chromium",
         headless=True,
-        args=[f"--disable-extensions-except={ROOT}", f"--load-extension={ROOT}"],
+        args=[
+            f"--disable-extensions-except={ROOT}",
+            f"--load-extension={ROOT}",
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+        ],
     )
 
 
@@ -85,8 +91,29 @@ def check(playwright, profile):
         settings.locator("#file").set_input_files(ROOT / "sounds" / "beacon.wav")
         expect(settings.locator("#feedback")).to_have_text("Свой звук сохранён.")
         expect(settings.locator("#tone")).to_have_value("custom")
+        output = settings.locator("#output-device")
+        expect(output.locator("option").nth(1)).to_be_attached()
+        speaker_id = output.locator("option").nth(1).get_attribute("value")
+        output.select_option(speaker_id)
+        expect(settings.locator("#feedback")).to_have_text("Устройство вывода сохранено.")
         settings.locator("#preview").click()
         expect(settings.locator("#feedback")).to_contain_text("Воспроизводится")
+        settings.locator("#test").click()
+        expect(settings.locator("#feedback")).to_contain_text("Звук запущен.")
+
+        worker.evaluate("""async () => {
+          const {settings} = await chrome.storage.local.get('settings');
+          await chrome.storage.local.set({settings: {...settings, outputDeviceId: 'unplugged-device'}});
+        }""")
+        expect(output).to_have_value("unplugged-device")
+        settings.locator("#preview").click()
+        expect(settings.locator("#feedback")).to_contain_text("через системный выход")
+        settings.locator("#test").click()
+        expect(settings.locator("#feedback")).to_contain_text(
+            re.compile("через системный выход.*уведомление", re.IGNORECASE)
+        )
+        output.select_option(speaker_id)
+        expect(settings.locator("#feedback")).to_have_text("Устройство вывода сохранено.")
 
         sockets = []
         context.route(CHAT_URL, lambda route: route.fulfill(content_type="text/html", body=FIXTURE))
@@ -161,6 +188,7 @@ def check(playwright, profile):
         settings = context.new_page()
         settings.goto(settings_url)
         expect(settings.locator("#tone")).to_have_value("custom")
+        expect(settings.locator("#output-device")).to_have_value(speaker_id)
         expect(settings.locator("#repeat")).to_be_checked()
         settings.locator("#remove").click()
         expect(settings.locator("#tone")).to_have_value("pulse")
@@ -168,6 +196,7 @@ def check(playwright, profile):
         settings.locator("#reset-dialog button[value=confirm]").click()
         expect(settings.locator("#repeat")).not_to_be_checked()
         expect(settings.locator("#volume")).to_have_value("75")
+        expect(settings.locator("#output-device")).to_have_value("")
 
 
 if __name__ == "__main__":

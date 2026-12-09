@@ -70,7 +70,7 @@ export async function saveCustomSound(file) {
   await library('readwrite', store => store.put({ blob: file, name: file.name }, 'custom'));
 }
 
-export async function playSound(tone, volume) {
+export async function playSound(tone, volume, outputDeviceId = '') {
   const custom = tone === 'custom' ? await getCustomSound() : null;
   const asset = Object.hasOwn(TONES, tone) ? tone : DEFAULTS.tone;
   const objectUrl = custom ? URL.createObjectURL(custom.blob) : null;
@@ -93,12 +93,25 @@ export async function playSound(tone, volume) {
   playing = { stop };
   const timer = setTimeout(stop, MAX_PLAYBACK_MS);
   player.addEventListener('ended', stop, { once: true });
+
+  let outputFallback = false;
+  if (outputDeviceId) {
+    try {
+      await player.setSinkId(outputDeviceId);
+    } catch {
+      // The requested output may be unplugged or no longer permitted.
+      outputFallback = true;
+    }
+  }
+  if (stopped) return { outputFallback };
   try {
     await player.play();
     player.addEventListener('error', stop, { once: true });
   } catch {
-    if (stopped) return;
-    stop();
-    throw new Error('Не удалось воспроизвести выбранный звук.');
+    if (!stopped) {
+      stop();
+      throw new Error('Не удалось воспроизвести выбранный звук.');
+    }
   }
+  return { outputFallback };
 }

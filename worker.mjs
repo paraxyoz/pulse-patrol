@@ -86,9 +86,10 @@ async function play(settings) {
     try {
       const result = await chrome.runtime.sendMessage({
         target: 'audio', tone: settings.tone, volume: settings.volume,
+        outputDeviceId: settings.outputDeviceId,
       });
       if (!result?.ok) throw new Error('Воспроизведение не удалось.');
-      return true;
+      return result;
     } catch (error) {
       const gone = String(error.message).includes('Receiving end does not exist');
       if (!gone || attempt) throw error;
@@ -161,7 +162,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         settings.sound && play(settings),
         settings.desktop && notify('pulse-test', 'Pulse Patrol', 'Тестовое оповещение'),
       ]);
-      return { audio: audio.value === true, desktop: desktop.value === true };
+      return {
+        audio: audio.value?.ok === true,
+        outputFallback: audio.value?.outputFallback === true,
+        desktop: desktop.value === true,
+      };
     })();
   } else return;
 
