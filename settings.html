@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pulse Patrol</title>
+  <link rel="icon" href="icons/32.png">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <img class="mark" src="icons/48.png" alt="" width="42" height="42">
+      <h1>Pulse Patrol</h1>
+      <button class="expand" id="expand" type="button" aria-label="Открыть настройки в отдельной вкладке" title="Открыть в отдельной вкладке"><span aria-hidden="true">↗</span></button>
+    </header>
+
+    <section class="monitor" aria-labelledby="monitor-heading">
+      <div class="monitor-head">
+        <h2 id="monitor-heading">SendPulse</h2>
+        <span class="connection" id="connection" role="status"><i aria-hidden="true"></i><span id="connection-label">Проверяем связь</span></span>
+      </div>
+      <div class="monitor-body">
+        <div>
+          <strong id="unread" aria-live="polite">—</strong>
+          <p>Непрочитанные диалоги</p>
+        </div>
+        <div class="trace" aria-hidden="true">
+          <b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b>
+        </div>
+      </div>
+      <p class="monitor-help" id="monitor-help">Откройте раздел Chats в SendPulse.</p>
+    </section>
+
+    <div class="panels">
+      <section class="panel" aria-labelledby="alerts-heading">
+        <h2 id="alerts-heading">Оповещения</h2>
+        <label class="row switch-row">
+          <span><strong>Отслеживание</strong><small>Новые сообщения в SendPulse</small></span>
+          <input type="checkbox" class="switch" id="enabled" role="switch">
+        </label>
+        <label class="row switch-row">
+          <span>Звуковой сигнал</span>
+          <input type="checkbox" class="switch" id="sound" role="switch">
+        </label>
+        <label class="row switch-row">
+          <span>Системные уведомления</span>
+          <input type="checkbox" class="switch" id="desktop" role="switch">
+        </label>
+        <label class="row switch-row">
+          <span><strong>Повторять сигнал</strong><small>Пока диалог не прочитан</small></span>
+          <input type="checkbox" class="switch" id="repeat" role="switch">
+        </label>
+        <label class="row interval-row" for="interval">
+          <span>Интервал</span>
+          <span class="number-field"><input type="number" id="interval" min="30" max="3600" step="1" required><span>сек</span></span>
+        </label>
+      </section>
+
+      <section class="panel audio-panel" aria-labelledby="audio-heading">
+        <h2 id="audio-heading">Звук</h2>
+        <div class="volume-row">
+          <label for="volume">Громкость</label>
+          <output id="volume-value" for="volume">75%</output>
+        </div>
+        <input id="volume" type="range" min="0" max="100" step="1" value="75">
+        <label class="tone-label" for="tone">Мелодия</label>
+        <div class="tone-row">
+          <select id="tone"></select>
+          <button type="button" id="preview" class="square" title="Прослушать звук" aria-label="Прослушать звук"><span class="triangle" aria-hidden="true"></span></button>
+        </div>
+        <input id="file" type="file" accept="audio/*,.wav,.mp3,.ogg,.oga,.flac,.aac,.m4a,.mp4,.opus,.webm,.weba" hidden>
+        <div class="custom-row">
+          <button type="button" id="choose" class="text-button">Загрузить свой звук</button>
+          <button type="button" id="remove" class="text-button" hidden>Удалить файл</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="test" class="primary">Проверить оповещение</button>
+      <button type="button" id="all-settings" class="text-button">Все настройки</button>
+      <button type="button" id="reset" class="text-button reset">Сбросить настройки</button>
+    </div>
+    <p id="feedback" role="status" hidden></p>
+    <dialog id="reset-dialog">
+      <form method="dialog">
+        <h2>Сбросить настройки?</h2>
+        <p>Вернутся стандартные параметры. Загруженный звук будет удалён.</p>
+        <div>
+          <button value="cancel" class="square" autofocus>Отмена</button>
+          <button value="confirm" class="primary">Сбросить</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="settings.mjs"></script>
+</body>
+</html>
