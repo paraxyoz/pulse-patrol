@@ -112,6 +112,7 @@ select { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; }
 .popup #all-settings { display: inline-block; }
 #feedback { background: var(--surface); padding: 9px 11px; border-radius: 7px; margin-top: 10px; color: var(--accent); font-size: 12px; }
 #feedback[data-error="true"] { color: var(--warning); }
+.signature { margin-top: 12px; color: #78878c; font-size: 10px; text-align: end; }
 dialog { max-width: 325px; border: 1px solid var(--rule); border-radius: 12px; padding: 16px; background: var(--surface); color: var(--ink); }
 dialog p { color: var(--muted); margin-block: 7px 14px; }
 dialog form div { display: flex; justify-content: flex-end; gap: 6px; }
