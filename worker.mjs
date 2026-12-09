@@ -99,6 +99,7 @@ async function play(settings) {
 
 async function notify(id, title, message) {
   if (await chrome.notifications.getPermissionLevel() !== 'granted') return false;
+  if (!(await getSettings()).desktop) return false;
   await chrome.notifications.create(id, {
     type: 'basic', iconUrl: 'icons/128.png', title, message, silent: true, priority: 1,
   });
@@ -156,7 +157,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (fromChats(sender)) {
     task = serialized(() => processPage(message, sender));
   } else if (fromSettings && message.type === 'test') {
-    task = (async () => {
+    task = serialized(async () => {
       const settings = await getSettings();
       const [audio, desktop] = await Promise.allSettled([
         settings.sound && play(settings),
@@ -167,7 +168,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         outputFallback: audio.value?.outputFallback === true,
         desktop: desktop.value === true,
       };
-    })();
+    });
   } else return;
 
   task.then(value => reply({ ok: true, ...value }), () => reply({ ok: false }));
@@ -238,6 +239,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
       inbox.due = 0;
     }
     await save(inbox, settings);
+    if (changes.settings.oldValue?.desktop !== false && !settings.desktop) {
+      const active = await chrome.notifications.getAll();
+      await Promise.all(Object.keys(active).map(id => chrome.notifications.clear(id)));
+    }
   });
 });
 

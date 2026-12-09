@@ -115,6 +115,15 @@ def check(playwright, profile):
         output.select_option(speaker_id)
         expect(settings.locator("#feedback")).to_have_text("Устройство вывода сохранено.")
 
+        assert "pulse-test" in worker.evaluate("chrome.notifications.getAll()")
+        banners = settings.get_by_role("switch", name=re.compile("Баннеры Windows"))
+        banners.uncheck()
+        expect(settings.locator("#sound")).to_be_checked()
+        settings.wait_for_function("async () => !Object.keys(await chrome.notifications.getAll()).length")
+        settings.locator("#test").click()
+        expect(settings.locator("#feedback")).to_have_text("Звук запущен.")
+        assert not worker.evaluate("chrome.notifications.getAll()")
+
         sockets = []
         context.route(CHAT_URL, lambda route: route.fulfill(content_type="text/html", body=FIXTURE))
         context.route_web_socket("wss://login.sendpulse.com/wss/", lambda socket: sockets.append(socket))
@@ -151,6 +160,7 @@ def check(playwright, profile):
         assert worker.evaluate("chrome.alarms.get('pulse-repeat')")["name"] == "pulse-repeat"
         with context.expect_console_message(lambda message: "Повторный сигнал" in message.text, timeout=50000):
             pass
+        assert not worker.evaluate("chrome.notifications.getAll()")
         chat = hashlib.sha256(b"new").hexdigest()[:32]
         assert worker.evaluate("""async chat => {
           const {inbox} = await chrome.storage.session.get('inbox');
@@ -190,11 +200,13 @@ def check(playwright, profile):
         expect(settings.locator("#tone")).to_have_value("custom")
         expect(settings.locator("#output-device")).to_have_value(speaker_id)
         expect(settings.locator("#repeat")).to_be_checked()
+        expect(settings.locator("#desktop")).not_to_be_checked()
         settings.locator("#remove").click()
         expect(settings.locator("#tone")).to_have_value("pulse")
         settings.locator("#reset").click()
         settings.locator("#reset-dialog button[value=confirm]").click()
         expect(settings.locator("#repeat")).not_to_be_checked()
+        expect(settings.locator("#desktop")).to_be_checked()
         expect(settings.locator("#volume")).to_have_value("75")
         expect(settings.locator("#output-device")).to_have_value("")
 
